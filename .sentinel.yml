@@ -1,0 +1,23 @@
+schema: 1
+on:
+  push: {}
+  pull_request: {}
+jobs:
+  validate:
+    image: "python:3.12"
+    runs_on: { labels: [egress] }
+    env: { HOME: /tmp, PIP_CACHE_DIR: /cache/pip }
+    cache:
+      - name: pip
+        class: downloads
+        key: "pip-${{ hash_files('requirements.txt') }}"
+        paths: [/cache/pip]
+    steps:
+      # The image's own directories are read-only, so the packages go into an environment of their own.
+      - id: install
+        run: |
+          python -m venv /tmp/venv
+          /tmp/venv/bin/pip install -r requirements.txt
+      - { id: validate, run: /tmp/venv/bin/python -I tools/validate.py }
+      - id: test
+        run: '/tmp/venv/bin/python -I -m unittest discover -s tests -p "test_*.py" -v'
